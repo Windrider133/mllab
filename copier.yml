@@ -1,22 +1,29 @@
 _subdirectory: template
 _min_copier_version: "9.4"
 _answers_file: .copier-answers.yml
+# Only when a project is created: during "copier update" Copier renders old and new template
+# versions in temporary folders and would run these there too.
 _tasks:
-  - "git init"
-  - "git lfs install --local"
-  - "pixi install"
+  - command: "git init"
+    when: "{{ _copier_operation == 'copy' }}"
+  - command: "git lfs install --local"
+    when: "{{ _copier_operation == 'copy' }}"
+  - command: "pixi install"
+    when: "{{ _copier_operation == 'copy' }}"
 
 project_name:
   type: str
   help: Project name
   default: "{{ _folder_name }}"
 
-# Not asked. mllab_path is only for developing mllab itself (--data mllab_path=<local repo>).
+# Not asked. mllab_repo is fixed in the template.
 mllab_repo:
   type: str
   default: "https://github.com/<github-user>/mllab"
   when: false
+# Only for developing mllab itself: --data mllab_path=<local repo> at "copier copy".
+# Recorded in .copier-answers.yml only when given, so "copier update" keeps it.
 mllab_path:
   type: str
   default: ""
-  when: false
+  when: "{{ mllab_path | default('') != '' }}"

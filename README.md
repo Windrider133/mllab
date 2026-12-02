@@ -32,13 +32,15 @@ when asked.
 
 ## Updating a project
 
-From the project folder:
+From the project folder, with everything committed:
 
 ```
 pixi exec copier update --trust
+pixi install
 ```
 
-This applies the changes of the newest template version (environment, docs, settings).
+Copier applies the changes of the newest template version (environment, docs, settings) and
+marks conflicts in the files; `pixi install` installs the updated environment and mllab version.
 
 ## Package API
 
@@ -81,9 +83,11 @@ Testing the template locally, before publishing (from `C:\dev`):
 pixi exec copier copy --trust --data mllab_path=C:/dev/mllab C:\dev\mllab C:\dev\mllab-test
 ```
 
-`mllab_path` installs the package from the local repository (editable) instead of GitHub; pass it
-again to `copier update` in such a test project. Copier uses the newest git tag, so commit and
-tag (`git tag vX.Y.Z`) before testing.
+`mllab_path` installs the package from the local repository (editable) instead of GitHub. It is
+given once, at `copier copy`, and stored in `.copier-answers.yml`, so `copier update` keeps it.
+The library repository must be its own git repository with its root in the mllab folder, not a
+subfolder of another repository; otherwise Copier silently treats it as a plain folder and the
+project cannot be updated. Copier uses the newest git tag, so commit and tag before testing.
 
 ## Environment notes
 

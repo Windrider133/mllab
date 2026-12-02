@@ -25,8 +25,7 @@ it also shows when the original data changed.
 | `pixi add <package>` | Add a package to this project (recorded in pixi.toml) |
 | `pixi run mlflow-ui` | MLflow UI at http://127.0.0.1:5000 (local only) |
 | `pixi run check` | Same report as `mllab.check()` |
-| `pixi exec copier update --trust` | Update this project to the newest template |
-
+| `pixi exec copier update --trust`, then `pixi install` | Update to the newest template (commit everything first), then install the updated environment |
 Never install packages with pip inside the environment; they would bypass pixi.lock.
 
 ## Before committing
@@ -204,3 +203,9 @@ Windows specifics:
 ## Conventions
 
 The same rules agents follow are in [AGENTS.md](AGENTS.md).
+
+## Deleting a project (Windows)
+
+Environment files are hard links shared by all Pixi projects on the disk. Windows cannot delete a
+running program or loaded library under any of its names, so close every VS Code window and
+kernel that uses a Pixi environment (also of other projects) before deleting a project folder.
