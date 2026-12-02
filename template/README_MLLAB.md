@@ -204,4 +204,3 @@ Windows specifics:
 ## Conventions
 
 The same rules agents follow are in [AGENTS.md](AGENTS.md).
-update test
