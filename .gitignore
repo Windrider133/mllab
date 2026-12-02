@@ -1,0 +1,10 @@
+# pixi
+.pixi/*
+!.pixi/config.toml
+# Python
+__pycache__/
+.pytest_cache/
+# local scratch notebooks and MLflow stores (never part of the library)
+scratch*.ipynb
+mlflow.db
+mlartifacts/

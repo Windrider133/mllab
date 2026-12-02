@@ -1,0 +1,22 @@
+_subdirectory: template
+_min_copier_version: "9.4"
+_answers_file: .copier-answers.yml
+_tasks:
+  - "git init"
+  - "git lfs install --local"
+  - "pixi install"
+
+project_name:
+  type: str
+  help: Project name
+  default: "{{ _folder_name }}"
+
+# Not asked. mllab_path is only for developing mllab itself (--data mllab_path=<local repo>).
+mllab_repo:
+  type: str
+  default: "https://github.com/<github-user>/mllab"
+  when: false
+mllab_path:
+  type: str
+  default: ""
+  when: false

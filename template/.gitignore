@@ -1,0 +1,11 @@
+# pixi environment
+.pixi/*
+!.pixi/config.toml
+# derived data and local run results (recreated by running the notebook)
+data/processed/*
+!data/processed/.gitkeep
+mlflow.db
+mlartifacts/
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
