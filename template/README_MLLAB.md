@@ -209,3 +209,5 @@ The same rules agents follow are in [AGENTS.md](AGENTS.md).
 Environment files are hard links shared by all Pixi projects on the disk. Windows cannot delete a
 running program or loaded library under any of its names, so close every VS Code window and
 kernel that uses a Pixi environment (also of other projects) before deleting a project folder.
+
+this is a line for testing the copier update command
