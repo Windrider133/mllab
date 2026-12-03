@@ -6,6 +6,8 @@ data/processed/*
 !data/processed/.gitkeep
 mlflow.db
 mlartifacts/
+# editor settings (VS Code writes them; personal, not part of the project)
+.vscode/
 # Python / Jupyter
 __pycache__/
 .ipynb_checkpoints/

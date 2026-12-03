@@ -1,6 +1,8 @@
 # pixi
 .pixi/*
 !.pixi/config.toml
+# editor settings (VS Code writes them; personal, not part of the library)
+.vscode/
 # Python
 __pycache__/
 .pytest_cache/

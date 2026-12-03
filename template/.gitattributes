@@ -1,5 +1,5 @@
-* text=auto
-# pixi lockfile: generated, never merged by hand
+# LF in every checkout, Windows too: no CRLF warnings, agents see files as git does
+* text=auto eol=lf# pixi lockfile: generated, never merged by hand
 pixi.lock merge=binary linguist-language=YAML linguist-generated=true -diff
 # original data goes through Git LFS
 data/raw/** filter=lfs diff=lfs merge=lfs -text

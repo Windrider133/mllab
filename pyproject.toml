@@ -1,6 +1,6 @@
 [project]
 name = "mllab"
-version = "1.0.0"
+version = "1.0.1"
 description = "Personal toolkit for local ML projects: environment checks, data, GPU delivery, tracking, export"
 requires-python = ">=3.12"
 dependencies = []   # the environment comes from the project template, not from this package

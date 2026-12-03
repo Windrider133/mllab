@@ -10,11 +10,16 @@ template get template/AGENTS.md; this file is for work on the library itself.
 
 ## Rules
 
+- Git: only commands that change nothing (`status`, `diff`, `log`, `show`). The user makes every
+  commit and tag; at the end of a step, say that it is ready and list the changed files.
 - Run `pixi run test` after every change; all tests must pass (GPU tests are skipped without CUDA).
 - Pinned versions live in pyproject.toml and template/pixi.toml.jinja; change both
   (tests/test_template.py checks they match). Pins must exist on conda-forge for win-64 and linux-64.
 - The package declares no dependencies (`dependencies = []`); the environment comes from the template.
-- Only glue code every project needs; do not wrap existing libraries.
+- New package code only if all three hold: every project needs it; no existing package does it
+  without a heavy or unusual dependency; the library underneath is still used directly through its
+  own API (mllab fills a documented extension point, like tqdm's `file=`, and hides nothing).
+  A function that re-exposes another library's parameters fails the third test.
 - Messages: English, ASCII only, through mllab.log ([INFO], [SUCCESS], [WARNING], [FAIL]).
 - Docstrings: one line; parameters only when not obvious. Comments only for "why", one line,
   where the code would otherwise look wrong. Long explanations go to template/README_MLLAB.md.

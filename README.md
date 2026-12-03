@@ -6,7 +6,7 @@ A small personal toolkit and project template for local machine learning project
   Polars, MLflow, Safetensors, ONNX, tqdm) for Windows and Linux, with telemetry disabled.
 - The **package** adds only the glue every project needs: environment checks, data conversion and
   inspection, getting data to the GPU, timing/memory/seeds, run tracking and ONNX export.
-  It does not wrap existing libraries; use them directly.
+  It does not wrap existing libraries; use them directly (the rule is in AGENTS.md).
 
 V1 covers numerical/tabular ML. Planned: V2 (NLP), V3 (images).
 
@@ -41,6 +41,8 @@ pixi install
 
 Copier applies the changes of the newest template version (environment, docs, settings) and
 marks conflicts in the files; `pixi install` installs the updated environment and mllab version.
+Notebooks and data are never changed: review `git diff`, run the notebook (Restart + Run All),
+then commit. New conventions of a version are applied to notebooks by hand or by an agent.
 
 ## Package API
 
@@ -52,6 +54,7 @@ marks conflicts in the files; `pixi install` installs the updated environment an
 | `to_tensor(df)` | Polars -> float32 tensor; refuses missing values and text columns |
 | `place(*tensors)` | GPU if the data fits in VRAM with headroom, else RAM |
 | `batches(*tensors, batch_size=...)` | Mini-batches by indexing, with len() for tqdm |
+| `output_line()` | `tqdm(file=...)` target: a notebook line updated in place, saved as it ended |
 | `timer(name)` | Time + peak VRAM + RAM of a block, logged to MLflow |
 | `cleanup()` | Free memory between runs/trials |
 | `seed_globals(seed)` | Seed random/NumPy/PyTorch, optional deterministic mode |

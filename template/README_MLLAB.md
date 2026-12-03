@@ -26,7 +26,24 @@ it also shows when the original data changed.
 | `pixi run mlflow-ui` | MLflow UI at http://127.0.0.1:5000 (local only) |
 | `pixi run check` | Same report as `mllab.check()` |
 | `pixi exec copier update --trust`, then `pixi install` | Update to the newest template (commit everything first), then install the updated environment |
+
 Never install packages with pip inside the environment; they would bypass pixi.lock.
+`copier update` changes only the template's files (environment, docs, settings), never notebooks
+or data: review `git diff`, run Restart + Run All, then commit.
+
+## Adding packages
+
+- From conda-forge (preferred): `pixi add <name>`.
+- Only on PyPI: `pixi add --pypi <name>`; from GitHub at a fixed commit:
+  `pixi add --pypi "<name> @ git+https://github.com/<owner>/<repo>.git@<commit>"`.
+- A PyPI package whose declared requirement conflicts with conda-forge (example: lipo requires
+  `dlib<20`, while conda-forge has dlib 19 for Python 3.12 only as a CUDA 11.8 build): override
+  the requirement in `pixi.toml`, then check that the package works:
+
+  ```toml
+  [pypi-options]
+  dependency-overrides = { dlib = ">=19.21.1" }
+  ```
 
 ## Before committing
 
@@ -51,7 +68,7 @@ VS Code kernels get these variables too.
 # cell 1: imports
 import mlflow, polars as pl, torch
 from torch import nn
-from tqdm.auto import tqdm
+from tqdm import tqdm          # always with file=mllab.output_line(), see below
 import mllab
 
 # cell 2: settings (everything adjustable in one place)
@@ -75,27 +92,41 @@ with mlflow.start_run(run_name="mlp"):
 mllab.cleanup()
 ```
 
-Training loop with a progress bar pinned at the top of the cell output:
+Training loop with a progress bar pinned at the top of the cell output (create it before any
+other output of the cell):
 
 ```python
-epochs = tqdm(range(CONFIG["epochs"]), unit="epoch",
-              bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, ETA {eta:%H:%M}] {postfix}")
-for epoch in epochs:
+epochs = tqdm(total=CONFIG["epochs"], file=mllab.output_line(), unit="epoch",
+              bar_format="{l_bar}{bar}| {n_fmt}/{total_fmt} [{elapsed}<{remaining}, ETA {eta:%H:%M}]{postfix}")
+batch_line = mllab.output_line()                  # one line shared by every epoch's batch bar
+for epoch in range(CONFIG["epochs"]):
     loss_sum = torch.zeros((), device=X.device)
-    for xb, yb in tqdm(mllab.batches(X, y, batch_size=CONFIG["batch_size"], shuffle=True), leave=False):
+    for xb, yb in tqdm(mllab.batches(X, y, batch_size=CONFIG["batch_size"], shuffle=True),
+                       file=batch_line, leave=False):
         opt.zero_grad(set_to_none=True)
         loss = loss_fn(model(xb), yb)
         loss.backward()
         opt.step()
         loss_sum += loss.detach() * len(xb)      # stays on the GPU, no waiting
     epochs.set_postfix(loss=(loss_sum / len(X)).item(), refresh=False)   # one wait per epoch
+    epochs.update(1)
     if stop_early:
-        epochs.total = epochs.n                   # keeps the bar green instead of red
+        epochs.total = epochs.n                   # the bar ends at 100%, not at n/total
         break
 epochs.close()
 ```
 
+- `mllab.output_line()` makes each bar one output line, updated in place. The saved notebook (and
+  GitHub) shows the bar as it ended. Bars built into other tools (Optuna `show_progress_bar=True`)
+  are `tqdm.auto` widgets and are saved as they started, at 0%.
+- `epochs.update(1)` by hand instead of `for epoch in epochs`: a loop over the bar falls back one
+  step on `break`, so the bar ends short (as a widget: red).
+- No space before `{postfix}`: tqdm puts ", " in front of it.
+
 ## Function reference
+
+Functions that print their result (`check`, `cleanup`, `verify_onnx`) return a dict that a notebook
+does not display a second time; `verbose=False` prints nothing and returns a plain dict.
 
 `to_parquet(src, dst=None, **options)`
 - Formats: csv, tsv, txt, json (array or JSON lines), jsonl/ndjson, feather/arrow/ipc, avro,
@@ -129,14 +160,21 @@ same order.
 one indexing operation per batch; shuffle permutation built on the CPU; `device=` moves batches
 (data in RAM, model on GPU); seeded by `seed_globals()` unless `generator` is given; `len()` known.
 
-`timer(name, log_to_mlflow=True)`: waits for the GPU at start and end; prints time, peak VRAM and
-process RAM; in an active MLflow run logs `time_<name>_s`, `peak_vram_<name>_gb`, `ram_<name>_gb`.
-An interruption is printed as [WARNING] and the exception continues. A nested timer resets the
-outer one's peak VRAM. Results: `.seconds`, `.peak_vram_gb`, `.ram_gb`.
+`output_line()`: a file for tqdm, `tqdm(..., file=mllab.output_line())`. In a notebook it is one
+output line, updated in place and saved as last shown; pass the same object to bars that follow
+each other to reuse the line (batch bars over epochs). Outside a notebook it writes to stderr like
+a normal tqdm bar.
+
+`timer(name, log_to_mlflow=True, step=None)`: waits for the GPU at start and end; prints time, peak
+VRAM (only when the block used GPU memory) and process RAM; in an active MLflow run logs
+`time_<name>_s`, `peak_vram_<name>_gb`, `ram_<name>_gb`, at `step` when given (timers in a loop:
+`verbose=False, step=i` give one series per metric). An interruption is printed as [WARNING] and
+the exception continues. A nested timer resets the outer one's peak VRAM. Results: `.seconds`,
+`.peak_vram_gb`, `.ram_gb`.
 
 `cleanup()`: flushes the notebook output cache (`Out`), clears the last error's traceback, runs
-garbage collection, empties the CUDA cache. Objects still referenced are not freed; RAM given back
-to the OS can lag behind.
+garbage collection, empties the CUDA cache. VRAM is reported only when the GPU holds memory.
+Objects still referenced are not freed; RAM given back to the OS can lag behind.
 
 `seed_globals(seed, deterministic=False)`: seeds random, NumPy's global generator and PyTorch
 (CPU and all GPUs); returns a seeded `np.random.Generator`. `deterministic=True` turns on
@@ -152,11 +190,11 @@ telemetry is on.
 metadata values are stored as strings.
 
 `export_onnx(model, example, path, dynamic_batch=True)` / `verify_onnx(model, path, inputs, atol=1e-4)`:
-`example` is one input tensor, batch first; exporter noise is hidden. `verify_onnx` compares with
-ONNX Runtime on the CPU without moving the model and returns `max_abs_diff`, `ok` and timings.
+`example` is one input tensor, batch first; exporter noise is hidden (also "triton not found" on
+Windows). `verify_onnx` compares with ONNX Runtime on the CPU without moving the model and returns
+`max_abs_diff`, `ok` and timings.
 
-`check()`: prints the report; in a notebook the returned dict is not shown again
-(`verbose=False` returns a plain dict). Querying the VRAM starts CUDA.
+`check()`: prints the report. Querying the VRAM starts CUDA.
 
 ## Measured lessons
 
@@ -191,6 +229,21 @@ Getting data to the model (small MLP, batch 8192, 60M rows):
 - `fused=True` in AdamW: epoch 11.2 s instead of ~13 s.
 - ONNX Runtime and PyTorch on CPU were equally fast for a small MLP; ONNX is for portability.
 
+First migrated project (StarCraft II league prediction, 3.4k rows, Colab T4 notebook moved to
+this stack):
+
+| | Colab (T4) | This machine |
+|---|---|---|
+| Whole notebook | ~7-8 h | ~55 min |
+| LIPO search, RandomForest, 200 iterations | 1:13:41 | 5m 34s |
+| Ray Tune, MLP, 200 trials (one at a time) | 1:59:46 | 36m 31s |
+
+- One MLP fit with the same config over 10 seeds: test MSE standard deviation 0.014-0.022, more
+  than the differences between the best models. Compare neural networks over several seeds.
+- XGBoost with the same parameters: test MSE 0.8856-0.8919 with 1 to 16 threads.
+- In a notebook, Ray's `tune.run` clears the cell output when it starts (its notebook reporter);
+  `progress_reporter=CLIReporter()` avoids it.
+
 Windows specifics:
 
 - A memory-mapped file cannot be deleted; `load_checkpoint()` reads Safetensors fully instead
@@ -199,6 +252,10 @@ Windows specifics:
   d-stroke or check-mark symbols; printing them crashes. Hence ASCII messages and `PYTHONUTF8=1`.
 - MLflow prints "job backend does not support Windows" at UI start; harmless.
 - conda-forge PyTorch builds for Windows lag behind Linux; versions are pinned to what both have.
+- Ray Tune names trial folders after their configs; the paths pass the 260-character limit.
+  `trial_dirname_creator=lambda trial: trial.trial_id` keeps them short.
+- Git on Windows turns LF into CRLF on checkout (`core.autocrlf`); `.gitattributes` keeps LF
+  (`eol=lf`), so files look the same to git, editors and agents.
 
 ## Conventions
 
