@@ -1,0 +1,25 @@
+# Instructions for coding agents (mllab library)
+
+This repository is the mllab library and its project template. Projects created from the
+template get template/AGENTS.md; this file is for work on the library itself.
+
+## Layout
+
+- src/mllab/: the package. tests/: pytest. template/: what Copier copies into projects.
+- copier.yml: template settings. README.md: library docs. template/README_MLLAB.md: project docs.
+
+## Rules
+
+- Run `pixi run test` after every change; all tests must pass (GPU tests are skipped without CUDA).
+- Pinned versions live in pyproject.toml and template/pixi.toml.jinja; change both
+  (tests/test_template.py checks they match). Pins must exist on conda-forge for win-64 and linux-64.
+- The package declares no dependencies (`dependencies = []`); the environment comes from the template.
+- Only glue code every project needs; do not wrap existing libraries.
+- Messages: English, ASCII only, through mllab.log ([INFO], [SUCCESS], [WARNING], [FAIL]).
+- Docstrings: one line; parameters only when not obvious. Comments only for "why", one line,
+  where the code would otherwise look wrong. Long explanations go to template/README_MLLAB.md.
+- Code must work on Windows and Linux: pathlib, ASCII output, no memory-mapped files that are
+  deleted later, no file handles left open.
+- Functions take explicit parameters with defaults; no hidden global settings.
+- Copier tasks run only on copy (`_copier_operation == 'copy'`).
+- Release: same number in pyproject.toml `version` and the git tag `vX.Y.Z`.

@@ -19,7 +19,7 @@ project_name:
 # Not asked. mllab_repo is fixed in the template.
 mllab_repo:
   type: str
-  default: "https://github.com/<github-user>/mllab"
+  default: "https://github.com/Windrider133/mllab"
   when: false
 # Only for developing mllab itself: --data mllab_path=<local repo> at "copier copy".
 # Recorded in .copier-answers.yml only when given, so "copier update" keeps it.

@@ -19,7 +19,7 @@ V1 covers numerical/tabular ML. Planned: V2 (NLP), V3 (images).
 ## New project
 
 ```
-pixi exec copier copy --trust gh:<github-user>/mllab <project-folder>
+pixi exec copier copy --trust gh:Windrider133/mllab <project-folder>
 ```
 
 This creates the folder structure and environment, runs `pixi install` and `git init`
@@ -70,7 +70,8 @@ pixi run test     # pytest; GPU tests are skipped without CUDA
 pixi run check
 ```
 
-Versions are git tags `vX.Y.Z`; one tag versions both the package and the template.
+Versions are git tags vX.Y.Z; one tag versions both the package and the template.
+Release: set the same number as `version` in pyproject.toml, commit, `git tag vX.Y.Z`, then `git push origin main --tags`.
 Projects pin the exact commit of the template version they were created or last updated with,
 so a project keeps working until it is updated on purpose.
 
