@@ -1,3 +1,4 @@
+import gc
 import random
 import sys
 import time
@@ -26,6 +27,33 @@ def test_timer_logs_to_mlflow(mlflow_project):
     assert "time_train_s" in metrics and "ram_train_gb" in metrics
 
 
+def test_timer_step_logs_a_series(mlflow_project):
+    mllab.setup_mlflow("unit-test", verbose=False)
+    with mlflow.start_run() as run:
+        for i in range(3):
+            with mllab.timer("eval", verbose=False, step=i):
+                pass
+    history = mlflow.MlflowClient().get_metric_history(run.info.run_id, "time_eval_s")
+    assert sorted(m.step for m in history) == [0, 1, 2]
+
+
+def test_timer_omits_vram_without_gpu_memory(capsys):
+    if torch.cuda.is_available() and torch.cuda.memory_allocated() > 0:
+        pytest.skip("GPU memory still allocated by other tests")
+    with mllab.timer("cpu_only") as t:
+        sum(range(1000))
+    assert t.peak_vram_gb is None
+    assert "VRAM" not in capsys.readouterr().out
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs CUDA")
+def test_timer_reports_vram_when_gpu_used(capsys):
+    with mllab.timer("gpu") as t:
+        x = torch.ones(1024, 1024, device="cuda")
+    del x
+    assert t.peak_vram_gb > 0
+    assert "peak VRAM" in capsys.readouterr().out
+
 def test_timer_reports_interruption(capsys):
     with pytest.raises(KeyboardInterrupt):
         with mllab.timer("loop"):
@@ -43,6 +71,30 @@ def test_cleanup_clears_traceback(capsys):
     assert "ram_gb" in result
     assert capsys.readouterr().out.startswith("[INFO] cleanup: RAM")
 
+
+def test_cleanup_omits_vram_without_gpu_memory(capsys):
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+        if torch.cuda.memory_reserved() > 0:
+            pytest.skip("GPU memory still in use by other tests")
+    result = mllab.cleanup()
+    assert "vram_reserved_gb" not in result
+    assert "VRAM" not in capsys.readouterr().out
+
+
+def test_cleanup_result_not_displayed_twice(capsys):
+    from IPython.core.interactiveshell import InteractiveShell
+    ip = InteractiveShell.instance()
+    try:
+        ip.run_cell("import mllab\nmllab.cleanup()")
+        shown = capsys.readouterr().out
+        ip.run_cell("mllab.cleanup(verbose=False)")
+        quiet = capsys.readouterr().out
+    finally:
+        InteractiveShell.clear_instance()
+    assert shown.startswith("[INFO] cleanup:") and "ram_gb" not in shown   # printed once, dict not shown
+    assert "ram_gb" in quiet                                               # verbose=False: plain dict
 
 def test_cleanup_flushes_ipython_output_cache():
     from IPython.core.interactiveshell import InteractiveShell

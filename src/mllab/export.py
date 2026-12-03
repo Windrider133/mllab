@@ -6,6 +6,9 @@ from pathlib import Path
 
 from mllab import log
 
+# "torchvision is not installed" notices; "triton not found" (Windows builds have no triton)
+_QUIET_LOGGERS = ("torch.onnx", "torch.utils.flop_counter")
+
 
 def export_onnx(model, example, path: str | Path, input_name: str = "input",
                 output_name: str = "output", dynamic_batch: bool = True,
@@ -17,9 +20,10 @@ def export_onnx(model, example, path: str | Path, input_name: str = "input",
     path = Path(path)
     was_training = model.training
     model.eval()
-    onnx_logger = logging.getLogger("torch.onnx")
-    previous_level = onnx_logger.level
-    onnx_logger.setLevel(logging.ERROR)          # hides "torchvision is not installed" notices
+    loggers = [logging.getLogger(name) for name in _QUIET_LOGGERS]
+    previous_levels = [lg.level for lg in loggers]
+    for lg in loggers:
+        lg.setLevel(logging.ERROR)
     try:
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=FutureWarning)                     # PyTorch internals
@@ -31,7 +35,8 @@ def export_onnx(model, example, path: str | Path, input_name: str = "input",
             )
         program.save(str(path))
     finally:
-        onnx_logger.setLevel(previous_level)
+        for lg, level in zip(loggers, previous_levels):
+            lg.setLevel(level)
         model.train(was_training)
 
     proto = onnx.load(str(path))
@@ -82,4 +87,5 @@ def verify_onnx(model, path: str | Path, inputs, atol: float = 1e-4, verbose: bo
         msg = (f"ONNX vs PyTorch: max abs diff {max_diff:.2e} (atol {atol:g}) | "
                f"PyTorch ({device.type}) {torch_ms:.1f} ms, ONNX Runtime (cpu) {ort_ms:.1f} ms")
         (log.success if ok else log.fail)(msg)
-    return {"max_abs_diff": max_diff, "ok": ok, "torch_ms": torch_ms, "onnxruntime_ms": ort_ms}
+    return log._printed({"max_abs_diff": max_diff, "ok": ok, "torch_ms": torch_ms,
+                         "onnxruntime_ms": ort_ms}, verbose)

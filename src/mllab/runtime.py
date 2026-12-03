@@ -31,8 +31,9 @@ def _ram_gb() -> float:
 class timer:
     """`with mllab.timer("train"):` time + peak VRAM + RAM of the block, logged to the active MLflow run."""
 
-    def __init__(self, name: str, log_to_mlflow: bool = True, verbose: bool = True):
-        self.name, self.log_to_mlflow, self.verbose = name, log_to_mlflow, verbose
+    def __init__(self, name: str, log_to_mlflow: bool = True, verbose: bool = True,
+                 step: int | None = None):
+        self.name, self.log_to_mlflow, self.verbose, self.step = name, log_to_mlflow, verbose, step
         self.seconds = self.peak_vram_gb = self.ram_gb = None
 
     def __enter__(self):
@@ -49,7 +50,9 @@ class timer:
 
         if _cuda_ready():
             torch.cuda.synchronize()
-            self.peak_vram_gb = torch.cuda.max_memory_allocated() / 1024**3
+            peak = torch.cuda.max_memory_allocated()
+            if peak > 0:                           # 0: the block ran without GPU memory (CPU work)
+                self.peak_vram_gb = peak / 1024**3
         self.seconds = time.perf_counter() - self._t0
         self.ram_gb = _ram_gb()
 
@@ -66,7 +69,7 @@ class timer:
                 metrics = {f"time_{self.name}_s": self.seconds, f"ram_{self.name}_gb": self.ram_gb}
                 if self.peak_vram_gb is not None:
                     metrics[f"peak_vram_{self.name}_gb"] = self.peak_vram_gb
-                mlflow.log_metrics(metrics)
+                mlflow.log_metrics(metrics, step=self.step)
         return False
 
 
@@ -75,7 +78,8 @@ def cleanup(verbose: bool = True) -> dict:
     import torch
 
     ram_before = _ram_gb()
-    vram_before = torch.cuda.memory_reserved() / 1024**3 if _cuda_ready() else None
+    reserved = torch.cuda.memory_reserved() if _cuda_ready() else 0
+    vram_before = reserved / 1024**3 if reserved > 0 else None   # None: no GPU memory to report
 
     try:
         from IPython import get_ipython
@@ -89,7 +93,7 @@ def cleanup(verbose: bool = True) -> dict:
             setattr(sys, name, None)           # a failed cell's traceback keeps its locals alive
 
     gc.collect()
-    if _cuda_ready():
+    if vram_before is not None:
         torch.cuda.empty_cache()
 
     result = {"ram_gb": _ram_gb(), "ram_freed_gb": max(ram_before - _ram_gb(), 0.0)}
@@ -103,7 +107,7 @@ def cleanup(verbose: bool = True) -> dict:
             msg += (f" | VRAM in use {result['vram_allocated_gb']:.2f} GB, cached "
                     f"{result['vram_reserved_gb']:.2f} GB (freed {result['vram_freed_gb']:.2f})")
         log.info(msg)
-    return result
+    return log._printed(result, verbose)
 
 
 def seed_globals(seed: int, deterministic: bool = False, verbose: bool = True):

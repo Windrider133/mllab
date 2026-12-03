@@ -10,10 +10,6 @@ _PACKAGES = ("mllab", "torch", "polars", "numpy", "mlflow", "safetensors", "onnx
              "onnxruntime", "onnxscript", "tqdm")
 
 
-class _PrintedReport(dict):
-    def _ipython_display_(self):
-        pass                                   # already printed; don't show the dict again
-
 
 def check(verbose: bool = True) -> dict:
     """Report OS, Python, packages, GPU/CUDA, telemetry and encoding settings; return them as a dict."""
@@ -54,8 +50,7 @@ def check(verbose: bool = True) -> dict:
 
     if verbose:
         _print_report(report)
-        return _PrintedReport(report)
-    return report
+    return log._printed(report, verbose)
 
 
 def _print_report(r: dict) -> None:

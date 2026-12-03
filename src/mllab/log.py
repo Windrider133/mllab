@@ -20,3 +20,12 @@ def warning(message: str) -> None:
 
 def fail(message: str) -> None:
     _emit("FAIL", message)
+
+
+class _Printed(dict):
+    def _ipython_display_(self):
+        pass # already printed; don't show the dict again
+
+
+def _printed(result: dict, verbose: bool) -> dict:
+    return _Printed(result) if verbose else result

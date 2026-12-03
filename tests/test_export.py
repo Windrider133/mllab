@@ -1,3 +1,4 @@
+import logging
 import numpy as np
 import torch
 from torch import nn
@@ -28,7 +29,8 @@ def test_mlp_export_and_verify(tmp_path, capsys):
     res = mllab.verify_onnx(model, path, x)
     assert res["ok"] and res["max_abs_diff"] < 1e-4
     assert capsys.readouterr().out.startswith("[SUCCESS] ONNX vs PyTorch")
-
+    from IPython.core.formatters import DisplayFormatter
+    assert DisplayFormatter().format(res) == ({}, {})                  # printed once, dict not shown
 
 def test_lstm_export_and_verify(tmp_path):
     torch.manual_seed(0)
@@ -49,3 +51,13 @@ def test_verify_reports_mismatch(tmp_path, capsys):
     res = mllab.verify_onnx(model, path, np.ones((5, 3), dtype=np.float32))
     assert not res["ok"]
     assert capsys.readouterr().out.startswith("[FAIL]")
+
+
+def test_export_restores_logger_levels(tmp_path):
+    lg = logging.getLogger("torch.utils.flop_counter")
+    lg.setLevel(logging.INFO)
+    try:
+        mllab.export_onnx(nn.Linear(2, 1), torch.randn(3, 2), tmp_path / "l.onnx", verbose=False)
+        assert lg.level == logging.INFO
+    finally:
+        lg.setLevel(logging.NOTSET)
