@@ -88,3 +88,15 @@ def test_update_keeps_dev_path_without_conflicts(tmp_path):
     assert "new line" in (dst / "README_MLLAB.md").read_text()
     assert "_commit: v1.0.1" in (dst / ".copier-answers.yml").read_text()
     assert not (dst / ".pixi").exists()                      # no "pixi install" ran during the update
+
+
+
+@needs_git
+def test_gitattributes_parse_and_apply(tmp_path):
+    _, dst = _render(tmp_path, {"mllab_path": str(ROOT)})
+    _git(dst, "init", "-q")
+    result = subprocess.run(["git", "check-attr", "eol", "filter", "--", "pixi.toml", "data/raw/x.csv"],
+                            cwd=dst, check=True, capture_output=True, text=True)
+    assert result.stderr == ""                                  # every line parses
+    assert "pixi.toml: eol: lf" in result.stdout
+    assert "data/raw/x.csv: filter: lfs" in result.stdout
