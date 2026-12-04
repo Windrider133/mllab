@@ -44,6 +44,10 @@ reading or changing it. Explain proposed changes to the user; do not change beha
   (`optuna.logging.set_verbosity(optuna.logging.WARNING)`), worker process output
   (`ray.init(log_to_driver=False)`), library warnings that are not actionable.
   Never silence all warnings (`warnings.filterwarnings("ignore")`).
+- A RuntimeWarning from a library (invalid value, divide by zero, no convergence) is a symptom:
+  find its cause before silencing it, and silence it only around that call. Example: seaborn
+  `regplot(lowess=True)` warns "invalid value encountered in divide" when one value covers at
+  least 2/3 of the rows (LOWESS `frac`); its curve then shows a single row's value there.
 - End every plotting cell with `plt.show()`, so no `<Axes: ...>` line is printed.
 - Polars shortens printed tables. Where the whole table matters:
   `with pl.Config(tbl_rows=-1, tbl_cols=-1): display(df)`.
@@ -133,6 +137,8 @@ Point these out and let the user decide:
 - Models compared on different splits.
 - Columns that carry the target indirectly (IDs, links, source, collection time).
 - Duplicate rows that can land in both train and test (`mllab.overview()` counts them).
+- Columns where one value dominates (`mllab.overview()`: "dominant value"); smoothers such as
+  LOWESS and some models handle them poorly.
 - Neural network results compared from a single seed: one fit can vary with the seed by more than
   the difference between two models; mean and spread over several seeds are needed.
 

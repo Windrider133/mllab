@@ -27,4 +27,10 @@ template get template/AGENTS.md; this file is for work on the library itself.
   deleted later, no file handles left open.
 - Functions take explicit parameters with defaults; no hidden global settings.
 - Copier tasks run only on copy (`_copier_operation == 'copy'`).
+- Template files that projects extend (`pixi.toml`, `.gitignore`): projects add lines at the end
+  of a table or file, so the template changes nothing right before those places, and what changes
+  every release (the `[pypi-dependencies.mllab]` table) stays apart from them. Otherwise
+  `copier update` reports a conflict in every project.
+- template/ docs are read by agents in every project: no names, data or results of specific
+  projects. Examples use placeholders or facts that hold in any project.
 - Release: same number in pyproject.toml `version` and the git tag `vX.Y.Z`.

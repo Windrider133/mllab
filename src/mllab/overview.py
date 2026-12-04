@@ -122,6 +122,10 @@ def _column_stats(pl, s, n: int, k: float, max_examples: int) -> list:
             q1, q3 = non.quantile(0.25), non.quantile(0.75)
             iqr = q3 - q1
             outliers = int(((non < q1 - k * iqr) | (non > q3 + k * iqr)).sum())
+            if unique is not None and unique > 2:          # two values: a majority is normal
+                value, count = non.value_counts(sort=True).row(0)
+                if count >= 0.5 * len(non):
+                    warnings.append(f"dominant value {_fmt(value)} ({count / len(non):.0%} of values)")
     elif dtype.is_temporal():
         if len(non):
             mn, mx = str(non.min()), str(non.max())

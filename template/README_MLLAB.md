@@ -31,18 +31,23 @@ Never install packages with pip inside the environment; they would bypass pixi.l
 `copier update` changes only the template's files (environment, docs, settings), never notebooks
 or data: review `git diff`, run Restart + Run All, then commit.
 
+Conflicts are marked with `<<<<<<< before updating` and `>>>>>>> after updating`. Keep the
+template's new lines and your own additions, remove the markers, and check that none are left
+before `pixi install`. Projects created before v1.0.3 get one conflict in `pixi.toml`, where mllab
+moved into its own table; later updates change that table without touching your packages.
+
 ## Adding packages
 
 - From conda-forge (preferred): `pixi add <name>`.
 - Only on PyPI: `pixi add --pypi <name>`; from GitHub at a fixed commit:
   `pixi add --pypi "<name> @ git+https://github.com/<owner>/<repo>.git@<commit>"`.
-- A PyPI package whose declared requirement conflicts with conda-forge (example: lipo requires
-  `dlib<20`, while conda-forge has dlib 19 for Python 3.12 only as a CUDA 11.8 build): override
-  the requirement in `pixi.toml`, then check that the package works:
+- A PyPI package whose declared requirement cannot be met together with the conda-forge packages
+  (typically an old upper bound on one of its dependencies): override that requirement in
+  `pixi.toml`, then check that the package really works with the newer version:
 
   ```toml
   [pypi-options]
-  dependency-overrides = { dlib = ">=19.21.1" }
+  dependency-overrides = { "<dependency>" = ">=<version>" }
   ```
 
 ## Before committing
@@ -146,7 +151,8 @@ does not display a second time; `verbose=False` prints nothing and returns a pla
   Q1 - k*IQR .. Q3 + k*IQR), `text_len` (min / mean / max characters), `examples`, `warnings`.
 - Warnings: empty column, mostly missing, constant, ID-like, NaN values, numbers stored as text
   (with the offending values), decimal comma, dates stored as text, duplicate values in
-  free-text columns. Duplicate rows are reported above the table.
+  free-text columns, dominant value (one value in at least half of the values of a numeric
+  column with more than two distinct values). Duplicate rows are reported above the table.
 - `.frame` is the Polars DataFrame behind the table.
 
 `to_tensor(data, dtype=None)`: float32 by default, booleans become 0/1; raises on missing values
@@ -229,20 +235,19 @@ Getting data to the model (small MLP, batch 8192, 60M rows):
 - `fused=True` in AdamW: epoch 11.2 s instead of ~13 s.
 - ONNX Runtime and PyTorch on CPU were equally fast for a small MLP; ONNX is for portability.
 
-First migrated project (StarCraft II league prediction, 3.4k rows, Colab T4 notebook moved to
-this stack):
+Lessons from migrated projects:
 
-| | Colab (T4) | This machine |
-|---|---|---|
-| Whole notebook | ~7-8 h | ~55 min |
-| LIPO search, RandomForest, 200 iterations | 1:13:41 | 5m 34s |
-| Ray Tune, MLP, 200 trials (one at a time) | 1:59:46 | 36m 31s |
-
-- One MLP fit with the same config over 10 seeds: test MSE standard deviation 0.014-0.022, more
-  than the differences between the best models. Compare neural networks over several seeds.
-- XGBoost with the same parameters: test MSE 0.8856-0.8919 with 1 to 16 threads.
+- One fit of a small neural network can vary with the seed by more than the difference between
+  competing models. Compare neural networks over several seeds (mean and spread).
+- XGBoost results change slightly with the number of threads (`n_jobs`); a fixed number makes them
+  repeat on this machine.
+- Notebooks moved from Colab gain the most in CPU-parallel searches (`n_jobs=-1`): Colab has
+  2 vCPUs, this machine 16 threads. GPU work gains less (the T4 and this GPU are in a similar class).
 - In a notebook, Ray's `tune.run` clears the cell output when it starts (its notebook reporter);
   `progress_reporter=CLIReporter()` avoids it.
+- LOWESS (`sns.regplot(lowess=True)`, statsmodels `frac=2/3`): when at least `frac` of the rows
+  share one value, the window around that value has zero width; it warns "invalid value
+  encountered in divide" and the curve at that value shows a single row's value.
 
 Windows specifics:
 

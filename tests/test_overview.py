@@ -85,3 +85,12 @@ def test_input_types(tmp_path):
         mllab.overview(tmp_path / "a.csv", verbose=False)
     with pytest.raises(TypeError):
         mllab.overview([1, 2, 3], verbose=False)
+
+def test_dominant_value_warning():
+    zeros = [0.0] * 70 + [float(i) for i in range(1, 31)]          # 70% of the values are 0
+    df = pl.DataFrame({"zeros": zeros, "spread": [float(i) for i in range(100)],
+                       "binary": [i % 4 == 0 for i in range(100)], "flag": [int(i < 80) for i in range(100)]})
+    ov = mllab.overview(df, verbose=False)
+    assert _row(ov, "zeros")["warnings"] == "dominant value 0 (70% of values)"
+    assert _row(ov, "spread")["warnings"] == ""
+    assert _row(ov, "flag")["warnings"] == ""                       # 2 distinct values: not flagged

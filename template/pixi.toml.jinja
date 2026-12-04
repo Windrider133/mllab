@@ -25,10 +25,15 @@ fastexcel = "==0.21.0"
 psutil = "==7.2.2"
 
 [pypi-dependencies]
+
+# mllab in its own table: "copier update" changes it without touching packages added above
+[pypi-dependencies.mllab]
 {%- if mllab_path %}
-mllab = { path = "{{ mllab_path | replace('\\', '/') }}", editable = true }
+path = "{{ mllab_path | replace('\\', '/') }}"
+editable = true
 {%- else %}
-mllab = { git = "{{ mllab_repo }}", rev = "{{ _copier_conf.vcs_ref_hash }}" }
+git = "{{ mllab_repo }}"
+rev = "{{ _copier_conf.vcs_ref_hash }}"
 {%- endif %}
 
 [activation.env]
