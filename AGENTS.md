@@ -16,10 +16,13 @@ template get template/AGENTS.md; this file is for work on the library itself.
 - Pinned versions live in pyproject.toml and template/pixi.toml.jinja; change both
   (tests/test_template.py checks they match). Pins must exist on conda-forge for win-64 and linux-64.
 - The package declares no dependencies (`dependencies = []`); the environment comes from the template.
-- New package code only if all three hold: every project needs it; no existing package does it
+- New package code only if all three hold: every project of its area needs it; no existing package does it
   without a heavy or unusual dependency; the library underneath is still used directly through its
   own API (mllab fills a documented extension point, like tqdm's `file=`, and hides nothing).
   A function that re-exposes another library's parameters fails the third test.
+- Area subpackages are named `mllab.tabular`, `mllab.nlp`, `mllab.vision` and `mllab.audio`. Create one
+  only together with its first function that passes the rule above; no empty subpackages. What several
+  areas use stays in `mllab.*`.
 - Messages: English, ASCII only, through mllab.log ([INFO], [SUCCESS], [WARNING], [FAIL]).
 - Docstrings: one line; parameters only when not obvious. Comments only for "why", one line,
   where the code would otherwise look wrong. Long explanations go to template/README_MLLAB.md.
@@ -30,7 +33,8 @@ template get template/AGENTS.md; this file is for work on the library itself.
 - Template files that projects extend (`pixi.toml`, `.gitignore`): projects add lines at the end
   of a table or file, so the template changes nothing right before those places, and what changes
   every release (the `[pypi-dependencies.mllab]` table) stays apart from them. Otherwise
-  `copier update` reports a conflict in every project.
+  `copier update` reports a conflict in every project. `.gitignore` and `.gitattributes` end with a
+  newline, or a line appended by a tool merges with the last rule.
 - template/ docs are read by agents in every project: no names, data or results of specific
   projects. Examples use placeholders or facts that hold in any project.
 - Release: same number in pyproject.toml `version` and the git tag `vX.Y.Z`.

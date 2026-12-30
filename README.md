@@ -60,7 +60,7 @@ then commit. New conventions of a version are applied to notebooks by hand or by
 | `seed_globals(seed)` | Seed random/NumPy/PyTorch, optional deterministic mode |
 | `setup_mlflow(experiment)` | Local MLflow store inside the project |
 | `log_checkpoint()` / `load_checkpoint()` | Safetensors weights in an MLflow run |
-| `export_onnx()` / `verify_onnx()` | ONNX export and comparison with PyTorch |
+| `export_onnx()` / `verify_onnx()` | ONNX export and comparison with PyTorch; one or several inputs |
 | `log.info/success/warning/fail` | Uniform ASCII status lines |
 
 Details, conventions and measured lessons: [template/README_MLLAB.md](template/README_MLLAB.md).

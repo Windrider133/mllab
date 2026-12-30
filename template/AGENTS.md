@@ -58,6 +58,9 @@ reading or changing it. Explain proposed changes to the user; do not change beha
 
 - Original data lives in `data/raw/` (git, LFS). Convert with `mllab.to_parquet()`; output goes
   to `data/processed/` (not in git). Inspect with `mllab.overview()`.
+- Originals too large for git go to a subfolder of `data/raw/` that is listed in `.gitignore` before
+  the first commit. LFS keeps every committed file in the history: a later push uploads it even if
+  it was deleted. Keep the source URL, exact version and checksum in the notebook.
 - Polars is the data library. Use pandas only where a library requires it, converting at the edge.
 - Compute expensive steps once per run and reuse the result (in memory or `data/processed/`).
 
@@ -163,6 +166,10 @@ Point these out and let the user decide:
 - Models compared on different splits.
 - Columns that carry the target indirectly (IDs, links, source, collection time).
 - Duplicate rows that can land in both train and test (`mllab.overview()` counts them).
+- Rows that belong together split between train and test (translations or parts of one document,
+  measurements of one subject, near-identical texts).
+- Labels that follow from the source of the data (site, author, device): the model can learn to
+  recognize the source instead of the label.
 - Columns where one value dominates (`mllab.overview()`: "dominant value"); smoothers such as
   LOWESS and some models handle them poorly.
 - Neural network results compared from a single seed: one fit can vary with the seed by more than

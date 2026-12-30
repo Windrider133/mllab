@@ -8,15 +8,22 @@ from mllab import log
 
 # "torchvision is not installed" notices; "triton not found" (Windows builds have no triton)
 _QUIET_LOGGERS = ("torch.onnx", "torch.utils.flop_counter")
+_DTYPES = {"tensor(float)": "float32", "tensor(double)": "float64", "tensor(int64)": "int64",
+           "tensor(int32)": "int32", "tensor(bool)": "bool"}
 
 
-def export_onnx(model, example, path: str | Path, input_name: str = "input",
+def export_onnx(model, example, path: str | Path, input_name: str | tuple[str, ...] = "input",
                 output_name: str = "output", dynamic_batch: bool = True,
-                verbose: bool = True) -> Path:
-    """Export to ONNX from an example input (batch first; batch size variable by default)."""
+                verbose: bool = True, dynamic_length: bool = False) -> Path:
+    """Export to ONNX from an example input, batch first; several inputs: a tuple, with a tuple of names."""
     import onnx
     import torch
 
+    examples = example if isinstance(example, tuple) else (example,)
+    names = [input_name] if isinstance(input_name, str) else list(input_name)
+    if len(names) != len(examples):
+        raise ValueError(f"{len(examples)} inputs but {len(names)} names; pass input_name as a tuple of names")
+    dims = ({0: "batch"} if dynamic_batch else {}) | ({1: "length"} if dynamic_length else {})
     path = Path(path)
     was_training = model.training
     model.eval()
@@ -28,10 +35,11 @@ def export_onnx(model, example, path: str | Path, input_name: str = "input",
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", category=FutureWarning)                     # PyTorch internals
             warnings.filterwarnings("ignore", message=".*were assigned during export.*")  # LSTM weights
+            warnings.filterwarnings("ignore", message=".*shares the same shape constraints.*")  # same axis, 2 inputs
             program = torch.onnx.export(
-                model, (example,), dynamo=True, verbose=False,   # verbose=False: no emoji progress lines
-                input_names=[input_name], output_names=[output_name],
-                dynamic_shapes=({0: "batch"},) if dynamic_batch else None,
+                model, examples, dynamo=True, verbose=False,   # verbose=False: no emoji progress lines
+                input_names=names, output_names=[output_name],
+                dynamic_shapes=(dims,) * len(examples) if dims else None,
             )
         program.save(str(path))
     finally:
@@ -44,28 +52,35 @@ def export_onnx(model, example, path: str | Path, input_name: str = "input",
     if verbose:
         opset = next((o.version for o in proto.opset_import if o.domain in ("", "ai.onnx")), "?")
         log.success(f"Exported ONNX model: {path.name} ({path.stat().st_size / 1024:.0f} KB, opset {opset}, "
-                    f"batch {'dynamic' if dynamic_batch else 'fixed'})")
+                    f"batch {'dynamic' if dynamic_batch else 'fixed'}{', length dynamic' if dynamic_length else ''})")
     return path
 
 
 def verify_onnx(model, path: str | Path, inputs, atol: float = 1e-4, verbose: bool = True) -> dict:
-    """Compare PyTorch and ONNX Runtime (CPU) outputs on the same inputs; return diff, ok and timings."""
+    """Compare PyTorch and ONNX Runtime (CPU) on the same inputs (several: a tuple); return diff, ok, timings."""
     import numpy as np
     import onnxruntime as ort
     import torch
 
-    x = inputs.detach().cpu().numpy() if isinstance(inputs, torch.Tensor) else np.asarray(inputs)
-    x = x.astype(np.float32, copy=False)
+    # From bytes, not from the path: no file handle stays open (matters on Windows).
+    session = ort.InferenceSession(Path(path).read_bytes(), providers=["CPUExecutionProvider"])
+    arrays = [x.detach().cpu().numpy() if isinstance(x, torch.Tensor) else np.asarray(x)
+              for x in (inputs if isinstance(inputs, tuple) else (inputs,))]
+    nodes = session.get_inputs()
+    if len(arrays) != len(nodes):
+        raise ValueError(f"The ONNX model has {len(nodes)} inputs ({', '.join(n.name for n in nodes)}), "
+                         f"got {len(arrays)}")
+    arrays = [x.astype(_DTYPES.get(n.type, x.dtype), copy=False) for x, n in zip(arrays, nodes)]
     device = next(model.parameters()).device
 
     was_training = model.training
     model.eval()
     try:
         with torch.no_grad():
-            xt = torch.from_numpy(x).to(device)
-            model(xt[:2])                                     # warm-up
+            tensors = [torch.from_numpy(x).to(device) for x in arrays]
+            model(*(t[:2] for t in tensors))                  # warm-up
             t0 = time.perf_counter()
-            ref = model(xt)
+            ref = model(*tensors)
             if device.type == "cuda":
                 torch.cuda.synchronize()
             torch_ms = (time.perf_counter() - t0) * 1000
@@ -73,9 +88,7 @@ def verify_onnx(model, path: str | Path, inputs, atol: float = 1e-4, verbose: bo
     finally:
         model.train(was_training)
 
-    # From bytes, not from the path: no file handle stays open (matters on Windows).
-    session = ort.InferenceSession(Path(path).read_bytes(), providers=["CPUExecutionProvider"])
-    feed = {session.get_inputs()[0].name: x}
+    feed = {n.name: x for n, x in zip(nodes, arrays)}
     session.run(None, {k: v[:2] for k, v in feed.items()})   # warm-up
     t0 = time.perf_counter()
     out = session.run(None, feed)[0]

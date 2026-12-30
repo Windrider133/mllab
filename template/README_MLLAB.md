@@ -9,7 +9,7 @@
 ## Folders
 
 ```
-data/raw/          original data, tracked in git through Git LFS
+data/raw/          original data, tracked in git through Git LFS (very large originals: see AGENTS.md, Data)
 data/processed/    derived data (Parquet), NOT in git, recreated by running the notebook
 mlflow.db          MLflow run database (local, not in git)
 mlartifacts/       MLflow artifacts: checkpoints, ONNX models (local, not in git)
@@ -195,10 +195,12 @@ telemetry is on.
 `checkpoints/<name>.safetensors` in the active run; several per run with different names;
 metadata values are stored as strings.
 
-`export_onnx(model, example, path, dynamic_batch=True)` / `verify_onnx(model, path, inputs, atol=1e-4)`:
-`example` is one input tensor, batch first; exporter noise is hidden (also "triton not found" on
-Windows). `verify_onnx` compares with ONNX Runtime on the CPU without moving the model and returns
-`max_abs_diff`, `ok` and timings.
+`export_onnx(model, example, path, input_name="input", dynamic_batch=True, dynamic_length=False)` /
+`verify_onnx(model, path, inputs, atol=1e-4)`: `example` is one input tensor, batch first, or a tuple
+of them with a tuple of names in `input_name`. `dynamic_length=True` makes the second axis variable
+(sequence length). `verify_onnx` takes the inputs in the same order and converts them to the types the
+ONNX model expects, compares with ONNX Runtime on the CPU without moving the model and returns
+`max_abs_diff`, `ok` and timings. Exporter noise is hidden (also "triton not found" on Windows).
 
 `check()`: prints the report. Querying the VRAM starts CUDA.
 

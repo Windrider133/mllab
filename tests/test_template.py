@@ -51,6 +51,11 @@ def test_project_files_and_pins_match_library(tmp_path):
     assert "data/raw/** filter=lfs" in (dst / ".gitattributes").read_text()
 
 
+def test_extended_files_end_with_newline():
+    for name in (".gitignore", ".gitattributes"):                 # a line appended by a tool must not merge
+        assert (ROOT / "template" / name).read_bytes().endswith(b"\n"), name
+
+
 def test_tasks_run_only_when_creating_a_project():
     config = yaml.safe_load((ROOT / "copier.yml").read_text())
     for task in config["_tasks"]:
