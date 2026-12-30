@@ -13,9 +13,11 @@ reading or changing it. Explain proposed changes to the user; do not change beha
 - Your own test runs use scratch copies and a separate MLflow store, never the project's
   `mlflow.db` / `mlartifacts`. Quick settings (fewer trials or epochs) stay in the scratch copy,
   never in `CONFIG`.
-- Runs outside Jupyter (scripts, headless) do not show what only a notebook shows: widgets, output
-  updated in place, cleared output. End every step with the user's Restart + Run All in VS Code
-  and ask what they see.
+- Check a notebook by executing a scratch copy of it in a Jupyter kernel (`jupyter_client`, comes
+  with ipykernel), never converted to a script: some libraries (e.g. Ray Tune) take another code
+  path outside a notebook, so a script can pass where the notebook fails. How the output looks
+  shows only in the editor: end every step with the user's Restart + Run All in VS Code and ask
+  what they see.
 - When rewriting a file, keep its encoding (UTF-8, no BOM) and its line endings.
 
 ## Environment
@@ -74,8 +76,10 @@ reading or changing it. Explain proposed changes to the user; do not change beha
 - Multithreaded libraries (XGBoost, LightGBM, some scikit-learn models) can give slightly
   different results with another thread count. Where results must repeat, set `n_jobs` to a fixed
   number, also for nested parallelism (`n_jobs=-1` inside `cross_validate(n_jobs=-1)`).
-- Defaults change between library versions (scikit-learn 1.9 changed `LinearRegression`'s `tol`).
-  When a result depends on such a default, set the value explicitly.
+- Defaults change between library versions (scikit-learn 1.9 changed `LinearRegression`'s `tol`;
+  statsmodels 0.15 standardizes the columns in `variance_inflation_factor`, so without a constant
+  column the same data gives much lower values than in 0.14). When a result depends on such a
+  default, set the value explicitly.
 
 ## Progress, time and memory
 
@@ -108,6 +112,19 @@ reading or changing it. Explain proposed changes to the user; do not change beha
 - Save weights with `mllab.log_checkpoint()` (Safetensors), never pickle-based files.
 - Plots and ONNX export only for the final model: `mllab.export_onnx()` then `mllab.verify_onnx()`.
 
+## Hyperparameter search and evaluation
+
+- A random forest's number of trees and maximum depth level off: above some value the result
+  hardly changes, only the time grows. Fix them high or give them a fixed upper limit; if the
+  search may widen its own bounds, these keep growing without a gain.
+- A search that trains every configuration with one seed picks its winner partly by luck, most of
+  all for neural networks. Retrain the best configurations (e.g. 10) over several seeds and take
+  the best mean. Keep three groups of seeds apart: search, selection, final evaluation.
+- One train/test split can be easier or harder than average, for all models at once. To compare
+  models on it, use a paired bootstrap of the test rows (the same resampled rows for every model,
+  no retraining). For the error to expect on new data, use nested cross-validation: the whole
+  procedure, search included, once per outer fold. It multiplies the run time, so ask the user.
+
 ## Ray Tune
 
 - `ray.init(include_dashboard=False, log_to_driver=False, ...)`: no local web server, no worker
@@ -116,10 +133,19 @@ reading or changing it. Explain proposed changes to the user; do not change beha
   (Windows paths are limited to 260 characters).
 - In a notebook, `tune.run` picks a reporter that clears the cell output, including any bar in it.
   Pass `progress_reporter=CLIReporter()` (Tuner API: `tune.RunConfig(progress_reporter=...)`);
-  at `verbose=0` it prints nothing.
+  at `verbose=0` it prints nothing. Create a new reporter for every `tune.run` call: a shared one
+  fails in the second call (ValueError about `metric` and `mode`).
 - `logging.getLogger("ray.tune.tune").setLevel(logging.WARNING)` hides Ray's INFO lines.
 - Pass data with `tune.with_parameters`; seed each trial at its start
   (`mllab.seed_globals(..., verbose=False)`).
+- `tune.run(..., reuse_actors=True)` (Tuner API: `tune.TuneConfig(reuse_actors=True)`) runs many
+  trials in one worker process; by default every trial starts a new one (process start, imports,
+  GPU warm-up). Use it when all trials request the same resources and each trial sets its own seeds,
+  leaves no changed global state and frees its memory. Check on a few configurations that the
+  results are the same with and without it.
+- Ray leaves the GPU visible to a trial that requests none, so `mllab.place()` still uses it. For
+  CPU trials set `RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO=1` in `[activation.env]` (it must be set
+  before `ray.init`); Ray then hides the GPU from trials that request 0 GPUs.
 - Trials run in worker processes: MLflow calls and `mllab.timer` there do not reach the notebook's
   run. After the study, log one nested run per trial from the notebook (`trial.config`,
   `trial.last_result`, duration from `time_total_s`).
@@ -141,6 +167,8 @@ Point these out and let the user decide:
   LOWESS and some models handle them poorly.
 - Neural network results compared from a single seed: one fit can vary with the seed by more than
   the difference between two models; mean and spread over several seeds are needed.
+- Models ranked by small differences on one train/test split (see "Hyperparameter search and
+  evaluation").
 
 ## Adopting mllab in an existing project
 

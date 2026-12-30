@@ -239,12 +239,22 @@ Lessons from migrated projects:
 
 - One fit of a small neural network can vary with the seed by more than the difference between
   competing models. Compare neural networks over several seeds (mean and spread).
+- The best trial of a search with one seed per trial is partly luck: retrained over several seeds
+  it can fall behind most of the other top trials.
+- One train/test split can be easier than average for all models at once. Its test error is then
+  lower than the error to expect on new data; nested cross-validation shows the difference.
 - XGBoost results change slightly with the number of threads (`n_jobs`); a fixed number makes them
   repeat on this machine.
+- XGBoost can also train on the GPU (`device="cuda"`; conda-forge has CUDA builds for Windows and
+  Linux, check with `xgboost.build_info()["USE_CUDA"]`). GPU and CPU results differ, and on small
+  datasets the CPU can be faster: for a larger dataset, time a few configurations on both at the
+  start of the project, then keep one device.
 - Notebooks moved from Colab gain the most in CPU-parallel searches (`n_jobs=-1`): Colab has
   2 vCPUs, this machine 16 threads. GPU work gains less (the T4 and this GPU are in a similar class).
 - In a notebook, Ray's `tune.run` clears the cell output when it starts (its notebook reporter);
-  `progress_reporter=CLIReporter()` avoids it.
+  `progress_reporter=CLIReporter()` avoids it (a new one for every call).
+- Ray Tune starts a new process for every trial. For small models that can take longer than the
+  training itself; `reuse_actors=True` avoids it (conditions in AGENTS.md).
 - LOWESS (`sns.regplot(lowess=True)`, statsmodels `frac=2/3`): when at least `frac` of the rows
   share one value, the window around that value has zero width; it warns "invalid value
   encountered in divide" and the curve at that value shows a single row's value.
